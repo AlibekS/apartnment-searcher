@@ -131,7 +131,8 @@ def scrape(source_names: list[str], raw: dict, settings: dict, rules: Rules, sta
         seen = [v.get("last_seen") for v in raw.values() if v.get("source") == name and v.get("last_seen")]
         st["last_ok_at"] = st["at"] if st["ok"] else (prev.get("last_ok_at") or (max(seen) if seen else None))
         if not st["ok"] and http.last_status == 403:
-            st["error"] = (f"сайт блокирует запросы с серверов GitHub (HTTP 403, {http.last_block}). "
+            who = "" if not http.last_block or http.last_block == "неизвестная защита" else f", {http.last_block}"
+            st["error"] = (f"сайт блокирует запросы с серверов GitHub (HTTP 403{who}). "
                            "Решение — прокси или запуск парсера с домашнего компьютера, см. README")
         status[name] = st
         log.info("%s: %s", name, st)
