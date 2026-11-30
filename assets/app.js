@@ -698,7 +698,8 @@
     }
     const bad = Object.entries(m.sources || {}).filter(([, s]) => s && !s.ok && s.error);
     if (bad.length) {
-      notes.push(`<div class="notice notice--warn">Не удалось обновить: ${bad.map(([k, s]) => `<b>${esc(k)}</b> — ${esc(s.error)}`).join('; ')}. Показаны последние сохранённые данные.</div>`);
+      const names = { krisha: 'Krisha', olx: 'OLX' };
+      notes.push(`<div class="notice notice--warn">${bad.map(([k, s]) => `Не удалось обновить <b>${esc(names[k] || k)}</b>: ${esc(s.error)}.${s.last_ok_at ? ` Последнее успешное обновление — ${esc(fmtDate(s.last_ok_at, true))}; эти объявления могут быть уже проданы.` : ''}`).join('<br>')}</div>`);
     }
     if (m.updated_at && daysSince(m.updated_at) > 1.5 && !m.demo) {
       notes.push('<div class="notice notice--warn">База не обновлялась больше суток — проверьте вкладку Actions в репозитории.</div>');

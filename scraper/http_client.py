@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import random
 import time
 from urllib.parse import urlsplit
@@ -43,6 +44,26 @@ STRATEGIES = [
 ]
 
 
+def proxy_for(host: str) -> str | None:
+    """Прокси из переменных окружения (в GitHub Actions — из секретов репозитория):
+    KRISHA_PROXY / OLX_PROXY — для конкретного сайта, SCRAPER_PROXY — для всех.
+    Формат: http://user:password@host:port"""
+    for name in ("krisha", "olx"):
+        if name in host and os.environ.get(f"{name.upper()}_PROXY"):
+            return os.environ[f"{name.upper()}_PROXY"]
+    return os.environ.get("SCRAPER_PROXY") or None
+
+
+def block_hint(text: str) -> str:
+    """По тексту страницы с 403 пытаемся понять, кто блокирует — для понятного лога."""
+    t = (text or "")[:5000].lower()
+    for marker, name in (("ddos-guard", "DDoS-Guard"), ("qrator", "Qrator"), ("cloudflare", "Cloudflare"),
+                         ("captcha", "капча"), ("access denied", "Access denied")):
+        if marker in t:
+            return name
+    return "неизвестная защита"
+
+
 class HttpClient:
     def __init__(self, delay: tuple[float, float] = (2, 5), retries: int = 3, timeout: int = 30):
         self.delay = delay
@@ -51,6 +72,7 @@ class HttpClient:
         self._last = 0.0
         self.requests_made = 0
         self.last_status: int | None = None
+        self.last_block: str | None = None
         self._host_strategy: dict[str, int] = {}
         self._sessions: dict[tuple[str, int], object] = {}
         self._ua = random.choice(CHROME_UAS)
@@ -63,14 +85,20 @@ class HttpClient:
     def _session(self, host: str, idx: int):
         key = (host, idx)
         if key not in self._sessions:
+            proxy = proxy_for(host)
+            proxies = {"http": proxy, "https": proxy} if proxy else None
+            if proxy and key == (host, 0):
+                log.info("%s: запросы идут через прокси", host)
             if HAVE_CFFI:
                 try:
-                    self._sessions[key] = _cffi_requests.Session(impersonate=STRATEGIES[idx][1])
+                    self._sessions[key] = _cffi_requests.Session(impersonate=STRATEGIES[idx][1], proxies=proxies)
                 except Exception as exc:  # noqa: BLE001 — профиль не поддерживается этой версией curl_cffi
                     log.debug("профиль %s недоступен: %s", STRATEGIES[idx][1], exc)
                     self._sessions[key] = None
             else:
                 self._sessions[key] = requests.Session()
+                if proxies:
+                    self._sessions[key].proxies.update(proxies)
         return self._sessions[key]
 
     def _headers(self, idx: int, referer: str | None) -> dict:
@@ -131,7 +159,9 @@ class HttpClient:
                 if resp.status_code == 200:
                     return resp.text
                 if resp.status_code == 403:
-                    log.warning("HTTP 403 на %s (маскировка «%s»)", url, STRATEGIES[idx][0] if HAVE_CFFI else "requests")
+                    self.last_block = block_hint(getattr(resp, "text", ""))
+                    log.warning("HTTP 403 на %s (маскировка «%s», блокирует: %s)", url,
+                                STRATEGIES[idx][0] if HAVE_CFFI else "requests", self.last_block)
                     if rotate_on_403 and rotations < 3 and self._rotate(host):
                         rotations += 1
                         attempt -= 1  # смена маскировки не считается попыткой

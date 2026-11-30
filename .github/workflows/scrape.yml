@@ -14,9 +14,16 @@ concurrency:
   group: scrape
   cancel-in-progress: false
 
+defaults:
+  run:
+    shell: bash
+
 jobs:
   scrape:
-    runs-on: ubuntu-latest
+    # Где запускать сбор. По умолчанию — серверы GitHub. Если площадки их блокируют, можно
+    # подключить свой компьютер как «self-hosted runner» и задать переменную репозитория
+    # SCRAPER_RUNNER = self-hosted (Settings → Secrets and variables → Actions → Variables). См. README.
+    runs-on: ${{ vars.SCRAPER_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 50
     outputs:
       changed: ${{ steps.commit.outputs.changed }}
@@ -34,6 +41,11 @@ jobs:
 
       - name: Run scraper
         run: python -m scraper.main
+        env:
+          # необязательные прокси (Settings → Secrets and variables → Actions → Secrets)
+          KRISHA_PROXY: ${{ secrets.KRISHA_PROXY }}
+          OLX_PROXY: ${{ secrets.OLX_PROXY }}
+          SCRAPER_PROXY: ${{ secrets.SCRAPER_PROXY }}
 
       - name: Commit updated data
         id: commit

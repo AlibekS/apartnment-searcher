@@ -127,14 +127,24 @@ def scrape(source_names: list[str], raw: dict, settings: dict, rules: Rules, sta
         except Exception as exc:  # noqa: BLE001
             log.exception("%s: ошибка", name)
             st["error"] = str(exc)[:300]
+        prev = status.get(name) or {}
+        seen = [v.get("last_seen") for v in raw.values() if v.get("source") == name and v.get("last_seen")]
+        st["last_ok_at"] = st["at"] if st["ok"] else (prev.get("last_ok_at") or (max(seen) if seen else None))
+        if not st["ok"] and http.last_status == 403:
+            st["error"] = (f"сайт блокирует запросы с серверов GitHub (HTTP 403, {http.last_block}). "
+                           "Решение — прокси или запуск парсера с домашнего компьютера, см. README")
         status[name] = st
         log.info("%s: %s", name, st)
 
-        # устаревшие объявления удаляем только если площадка отработала успешно
-        if st["ok"]:
-            limit = (date.today() - timedelta(days=drop_after)).isoformat()
-            for key in [k for k, v in raw.items() if v.get("source") == name and (v.get("last_seen") or "") < limit]:
-                del raw[key]
+        # Устаревшие объявления: если площадка отработала — удаляем не встречавшиеся drop_after дней.
+        # Если площадка недоступна — держим старые данные, но не дольше stale_drop_days (объявления продаются).
+        days = drop_after if st["ok"] else int(settings.get("stale_drop_days", 10))
+        limit = (date.today() - timedelta(days=days)).isoformat()
+        stale = [k for k, v in raw.items() if v.get("source") == name and (v.get("last_seen") or "") < limit]
+        for key in stale:
+            del raw[key]
+        if stale:
+            log.info("%s: удалено устаревших объявлений: %d", name, len(stale))
 
 
 def main(argv: list[str] | None = None) -> int:
