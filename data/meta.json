@@ -1,16 +1,16 @@
 {
- "updated_at": "2026-12-04T19:05:48+00:00",
- "last_attempt_at": "2026-12-04T19:05:48+00:00",
+ "updated_at": "2026-12-05T02:29:42+00:00",
+ "last_attempt_at": "2026-12-05T02:29:42+00:00",
  "demo": false,
- "count": 955,
+ "count": 845,
  "stats": {
-  "raw": 974,
+  "raw": 860,
   "excluded": {
    "other_region": 2
   },
-  "utility_warnings": 3,
-  "cards": 955,
-  "duplicates_merged": 17
+  "utility_warnings": 1,
+  "cards": 845,
+  "duplicates_merged": 13
  },
  "sources": {
   "krisha": {
@@ -19,7 +19,7 @@
    "kept": 0,
    "details": 0,
    "error": "сайт блокирует запросы с серверов GitHub (HTTP 403). Решение — прокси или запуск парсера с домашнего компьютера, см. README",
-   "at": "2026-12-04T19:02:07+00:00",
+   "at": "2026-12-05T02:26:10+00:00",
    "last_ok_at": "2026-11-24"
   },
   "olx": {
@@ -28,8 +28,8 @@
    "kept": 764,
    "details": 0,
    "error": null,
-   "at": "2026-12-04T19:02:56+00:00",
-   "last_ok_at": "2026-12-04T19:02:56+00:00"
+   "at": "2026-12-05T02:26:57+00:00",
+   "last_ok_at": "2026-12-05T02:26:57+00:00"
   }
  }
 }
